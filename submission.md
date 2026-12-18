@@ -3,7 +3,7 @@
 - **Mã đề:** 11
 - **Họ và tên:** Nguyễn Văn Hiếu
 - **Lớp:** CNTT3
-- **Link repository GitHub:** 
+- **Link repository GitHub:** https://github.com/hieunv-0908/HN-KS24-CNTT3_AIDD_Hackathon01_De11
 - **Hệ điều hành:** Windows
 - **Phiên bản Java, Node.js:** OpenJDK 21.0.11 LTS (Gradle toolchain Java 17), Node.js v22.18.0
 
