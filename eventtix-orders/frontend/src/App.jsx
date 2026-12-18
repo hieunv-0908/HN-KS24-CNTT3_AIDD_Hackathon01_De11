@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cancelOrder, createOrder, fetchEvents, fetchHealth, fetchOrders } from "./api/ordersApi";
+import { addTickets, cancelOrder, createOrder, fetchEvents, fetchHealth, fetchOrderAdditions, fetchOrders } from "./api/ordersApi";
 
 const INITIAL_FORM = {
   eventId: "1",
@@ -24,6 +24,8 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [filters, setFilters] = useState({ status: "", ticketType: "", page: 1, size: 10 });
   const [banner, setBanner] = useState(null);
+  const [addModal, setAddModal] = useState(null);
+  const [historyModal, setHistoryModal] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -67,6 +69,32 @@ export default function App() {
       const refundText = data.order?.refundAmount > 0 ? ` · Hoàn tiền ${money(data.order.refundAmount)}` : "";
       setBanner({ type: "ok", text: `Đã huỷ đơn #${orderId}${refundText}` });
       await refreshList(filters);
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleAddTicketsSubmit(event) {
+    event.preventDefault();
+    if (!addModal) return;
+    try {
+      const count = Number(addModal.addedTickets);
+      const data = await addTickets(addModal.order.id, count);
+      setBanner({
+        type: "ok",
+        text: `Đã thêm ${count} vé cho đơn #${addModal.order.id} · Phí thêm: ${money(data.fee)}`,
+      });
+      setAddModal(null);
+      await refreshList(filters);
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function openHistory(order) {
+    try {
+      const data = await fetchOrderAdditions(order.id);
+      setHistoryModal({ order, history: data.history || [] });
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
@@ -152,6 +180,16 @@ export default function App() {
                   {order.refundAmount > 0 && <div className="subtext">Hoàn: {money(order.refundAmount)}</div>}
                 </td>
                 <td className="actions">
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() => setAddModal({ order, addedTickets: "1" })}
+                  >
+                    Thêm vé
+                  </button>
+                  <button type="button" className="secondary small" onClick={() => openHistory(order)}>
+                    Lịch sử
+                  </button>
                   <button type="button" className="danger small" onClick={() => handleCancel(order.id)}>
                     Huỷ
                   </button>
@@ -172,6 +210,76 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      {addModal && (
+        <div className="modal-backdrop" onClick={() => setAddModal(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Thêm vé cho đơn #{addModal.order.id}</h3>
+            <p className="subtext">
+              {addModal.order.event?.name} · {addModal.order.ticketType} · Hiện tại: {addModal.order.quantity} vé (đã thêm {addModal.order.addCount}/2 lần)
+            </p>
+            <form onSubmit={handleAddTicketsSubmit} className="modal-form">
+              <label>
+                Số vé thêm (1–6){" "}
+                <input
+                  type="number"
+                  min="1"
+                  max="6"
+                  value={addModal.addedTickets}
+                  onChange={(e) => setAddModal({ ...addModal, addedTickets: e.target.value })}
+                />
+              </label>
+              <div className="actions">
+                <button type="submit">Xác nhận thêm</button>
+                <button type="button" className="secondary" onClick={() => setAddModal(null)}>
+                  Đóng
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {historyModal && (
+        <div className="modal-backdrop" onClick={() => setHistoryModal(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Lịch sử thêm vé — Đơn #{historyModal.order.id}</h3>
+            {historyModal.history.length === 0 ? (
+              <p className="subtext">
+                {historyModal.order.addCount > 0
+                  ? `Đã có ${historyModal.order.addCount} lần thêm trước đó (chưa có bản ghi chi tiết)`
+                  : "Chưa có lần thêm vé nào."}
+              </p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Trước → Sau</th>
+                    <th>Số vé thêm</th>
+                    <th>Phí</th>
+                    <th>Ngày thêm</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyModal.history.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.previousQuantity} → {item.newQuantity}</td>
+                      <td>{item.addedTickets}</td>
+                      <td>{money(item.fee)}</td>
+                      <td>{item.addedDate}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="actions" style={{ marginTop: 12 }}>
+              <button type="button" className="secondary" onClick={() => setHistoryModal(null)}>
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
