@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { addTickets, cancelOrder, createOrder, fetchEvents, fetchHealth, fetchOrderAdditions, fetchOrders } from "./api/ordersApi";
+import {
+  addTickets,
+  cancelOrder,
+  createOrder,
+  fetchEvents,
+  fetchHealth,
+  fetchOrderAdditions,
+  fetchOrders,
+  fetchSalesReport,
+  payOrder,
+} from "./api/ordersApi";
 
 const INITIAL_FORM = {
   eventId: "1",
@@ -26,6 +36,9 @@ export default function App() {
   const [banner, setBanner] = useState(null);
   const [addModal, setAddModal] = useState(null);
   const [historyModal, setHistoryModal] = useState(null);
+  const [payModal, setPayModal] = useState(null);
+  const [reportFilter, setReportFilter] = useState({ from: "", to: "" });
+  const [reportData, setReportData] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -96,6 +109,34 @@ export default function App() {
       const data = await fetchOrderAdditions(order.id);
       setHistoryModal({ order, history: data.history || [] });
     } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handlePaySubmit(event) {
+    event.preventDefault();
+    if (!payModal) return;
+    try {
+      const data = await payOrder(payModal.order.id, payModal.discountCode);
+      const paid = data.order;
+      setBanner({
+        type: "ok",
+        text: `Đã thanh toán đơn #${paid.id} · Giảm: ${money(paid.discount)} · Thực thu: ${money(paid.finalAmount)}`,
+      });
+      setPayModal(null);
+      await refreshList(filters);
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleFetchReport(event) {
+    event.preventDefault();
+    try {
+      const data = await fetchSalesReport(reportFilter.from, reportFilter.to);
+      setReportData(data);
+    } catch (err) {
+      setReportData(null);
       setBanner({ type: "err", text: err.message });
     }
   }
@@ -174,12 +215,25 @@ export default function App() {
                 <td>{order.customerName}</td>
                 <td>{order.ticketType}</td>
                 <td>{order.quantity}</td>
-                <td>{money(order.ticketAmount + order.addedFee)}</td>
+                <td>
+                  {money(order.ticketAmount + order.addedFee)}
+                  {order.status === "PAID" && (
+                    <div className="subtext">
+                      Thực thu: {money(order.finalAmount)}
+                      {order.discountCode ? ` (${order.discountCode}: -${money(order.discount)})` : ""}
+                    </div>
+                  )}
+                </td>
                 <td>
                   {STATUS_LABELS[order.status] || order.status}
                   {order.refundAmount > 0 && <div className="subtext">Hoàn: {money(order.refundAmount)}</div>}
                 </td>
                 <td className="actions">
+                  {order.status === "PENDING" && (
+                    <button type="button" className="small" onClick={() => setPayModal({ order, discountCode: "" })}>
+                      Thanh toán
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="secondary small"
@@ -210,6 +264,77 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      <div className="card">
+        <h3>Báo cáo bán vé</h3>
+        <form className="filter-row" onSubmit={handleFetchReport}>
+          <label>
+            Từ ngày{" "}
+            <input
+              type="date"
+              value={reportFilter.from}
+              onChange={(e) => setReportFilter({ ...reportFilter, from: e.target.value })}
+            />
+          </label>
+          <label>
+            Đến ngày{" "}
+            <input
+              type="date"
+              value={reportFilter.to}
+              onChange={(e) => setReportFilter({ ...reportFilter, to: e.target.value })}
+            />
+          </label>
+          <button type="submit">Xem báo cáo</button>
+        </form>
+        {reportData && (
+          <div className="report-grid">
+            <div className="stat-box">
+              <div className="subtext">Đơn đã thanh toán</div>
+              <strong>{reportData.paidOrderCount}</strong>
+            </div>
+            <div className="stat-box">
+              <div className="subtext">Đơn dùng mã giảm</div>
+              <strong>{reportData.discountedOrderCount}</strong>
+            </div>
+            <div className="stat-box">
+              <div className="subtext">Tỷ lệ dùng mã</div>
+              <strong>{reportData.discountRatePercent}%</strong>
+            </div>
+            <div className="stat-box">
+              <div className="subtext">Doanh thu</div>
+              <strong>{money(reportData.totalRevenue)}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {payModal && (
+        <div className="modal-backdrop" onClick={() => setPayModal(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Thanh toán đơn #{payModal.order.id}</h3>
+            <p className="subtext">
+              {payModal.order.event?.name} · {payModal.order.quantity} vé {payModal.order.ticketType} · Tạm tính:{" "}
+              {money(payModal.order.ticketAmount + payModal.order.addedFee)}
+            </p>
+            <form onSubmit={handlePaySubmit} className="modal-form">
+              <label>
+                Mã giảm giá (tuỳ chọn, VD: TIX10){" "}
+                <input
+                  placeholder="Để trống nếu không có mã"
+                  value={payModal.discountCode}
+                  onChange={(e) => setPayModal({ ...payModal, discountCode: e.target.value })}
+                />
+              </label>
+              <div className="actions">
+                <button type="submit">Xác nhận thanh toán</button>
+                <button type="button" className="secondary" onClick={() => setPayModal(null)}>
+                  Đóng
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {addModal && (
         <div className="modal-backdrop" onClick={() => setAddModal(null)}>

@@ -49,4 +49,11 @@ public class TicketOrderController {
   public Map<String, Object> getOrderAdditions(@PathVariable String id) {
     return Map.of("history", orderService.getOrderAdditions(id));
   }
+
+  @PostMapping("/{id}/pay")
+  public Map<String, TicketOrder> payOrder(
+      @PathVariable String id,
+      @RequestBody(required = false) JsonNode body) {
+    return Map.of("order", orderService.payOrder(id, body));
+  }
 }

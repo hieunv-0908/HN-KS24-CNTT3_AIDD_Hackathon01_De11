@@ -14,6 +14,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +35,10 @@ public class TicketOrderService {
   public static final int MAX_ADDED_TICKETS = 6;
   public static final int MAX_ADD_COUNT = 2;
   public static final int FULL_PRICE_ADDED_TICKETS = 2;
+  public static final String DISCOUNT_CODE_TIX10 = "TIX10";
+  public static final int MAX_DISCOUNT_AMOUNT = 150_000;
+  private static final DateTimeFormatter STRICT_DATE_FORMAT =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
   private static final List<OrderStatus> HOLDING_STATUSES = List.of(OrderStatus.PENDING, OrderStatus.PAID);
 
   private final TicketOrderRepository orderRepository;
@@ -273,5 +280,98 @@ public class TicketOrderService {
 
     List<TicketAdditionHistory> history = additionHistoryRepository.findByOrderIdOrderByIdAsc(orderId);
     return Map.of("order", savedOrder, "fee", fee, "history", history);
+  }
+
+  @Transactional
+  public TicketOrder payOrder(String rawOrderId, JsonNode body) {
+    Long orderId = parseOrderId(rawOrderId);
+    TicketOrder order = findOrder(orderId);
+    if (order.getStatus() != OrderStatus.PENDING) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only PENDING orders can be paid");
+    }
+    LocalDate today = getToday();
+    if (order.getEvent().getEventDate().isBefore(today)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Cannot pay for an event that is already over");
+    }
+
+    String savedCode = null;
+    if (body != null && !body.isNull()) {
+      if (!body.isObject()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid request body");
+      }
+      if (body.has("discountCode") && !body.get("discountCode").isNull()) {
+        JsonNode codeNode = body.get("discountCode");
+        if (!codeNode.isTextual()) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, "discountCode must be a string");
+        }
+        String rawCode = codeNode.asText();
+        if (!rawCode.isBlank()) {
+          if (!DISCOUNT_CODE_TIX10.equals(rawCode)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid discount code");
+          }
+          if (order.getQuantity() < 2) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "TIX10 requires at least 2 tickets");
+          }
+          savedCode = DISCOUNT_CODE_TIX10;
+        }
+      }
+    }
+
+    int subtotal = order.getTicketAmount() + order.getAddedFee();
+    int discount = 0;
+    if (savedCode != null) {
+      int rawDiscount = BigDecimal.valueOf(subtotal)
+          .multiply(BigDecimal.valueOf(10))
+          .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+          .intValueExact();
+      discount = Math.min(rawDiscount, MAX_DISCOUNT_AMOUNT);
+    }
+    int finalAmount = subtotal - discount;
+
+    order.setDiscountCode(savedCode);
+    order.setDiscount(discount);
+    order.setFinalAmount(finalAmount);
+    order.setStatus(OrderStatus.PAID);
+    order.setPaidDate(today);
+    return orderRepository.save(order);
+  }
+
+  private LocalDate parseStrictDate(String rawDate, String fieldName) {
+    if (rawDate == null || rawDate.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, fieldName + " date is required (YYYY-MM-DD)");
+    }
+    try {
+      return LocalDate.parse(rawDate, STRICT_DATE_FORMAT);
+    } catch (DateTimeParseException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, fieldName + " must be a valid YYYY-MM-DD date");
+    }
+  }
+
+  public Map<String, Object> getSalesReport(String rawFrom, String rawTo) {
+    LocalDate from = parseStrictDate(rawFrom, "from");
+    LocalDate to = parseStrictDate(rawTo, "to");
+    if (from.isAfter(to)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "from date must not be after to date");
+    }
+
+    List<TicketOrder> paidOrders = orderRepository.findByStatusAndPaidDateBetween(OrderStatus.PAID, from, to);
+    int paidOrderCount = paidOrders.size();
+    int discountedOrderCount = (int) paidOrders.stream().filter(o -> o.getDiscount() > 0).count();
+    int discountRatePercent = paidOrderCount == 0
+        ? 0
+        : BigDecimal.valueOf(discountedOrderCount)
+            .multiply(BigDecimal.valueOf(100))
+            .divide(BigDecimal.valueOf(paidOrderCount), 0, RoundingMode.HALF_UP)
+            .intValueExact();
+    long totalRevenue = paidOrders.stream().mapToLong(TicketOrder::getFinalAmount).sum();
+
+    Map<String, Object> result = new LinkedHashMap<>();
+    result.put("from", from.toString());
+    result.put("to", to.toString());
+    result.put("paidOrderCount", paidOrderCount);
+    result.put("discountedOrderCount", discountedOrderCount);
+    result.put("discountRatePercent", discountRatePercent);
+    result.put("totalRevenue", totalRevenue);
+    return result;
   }
 }

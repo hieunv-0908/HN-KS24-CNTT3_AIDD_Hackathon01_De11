@@ -78,3 +78,16 @@ button.small { padding: 5px 8px; font-size: 12px; }
 }
 .modal h3 { margin-top: 0; }
 .modal-form { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+.stat-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px;
+}
+.stat-box strong { display: block; margin-top: 4px; font-size: 16px; color: #0f766e; }
