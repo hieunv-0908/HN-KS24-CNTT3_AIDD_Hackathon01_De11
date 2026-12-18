@@ -1,9 +1,9 @@
 # PHIẾU NỘP BÀI – HACKATHON 01
 
 - **Mã đề:** 11
-- **Họ và tên:**
-- **Lớp:**
-- **Link repository GitHub:**
+- **Họ và tên:** Nguyễn Văn Hiếu
+- **Lớp:** CNTT3
+- **Link repository GitHub:** 
 - **Hệ điều hành:** Windows
 - **Phiên bản Java, Node.js:** OpenJDK 21.0.11 LTS (Gradle toolchain Java 17), Node.js v22.18.0
 
