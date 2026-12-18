@@ -4,8 +4,8 @@
 - **Họ và tên:**
 - **Lớp:**
 - **Link repository GitHub:**
-- **Hệ điều hành:** (Windows / macOS)
-- **Phiên bản Java, Node.js:**
+- **Hệ điều hành:** Windows
+- **Phiên bản Java, Node.js:** OpenJDK 21.0.11 LTS (Gradle toolchain Java 17), Node.js v22.18.0
 
 ---
 
@@ -14,7 +14,14 @@
 Ghi đường dẫn các tệp quy ước dự án, đặc tả và kế hoạch trong repository (giảng viên chấm trực tiếp trên các tệp này). Ghi rõ tệp và mục chứa quyết định của bạn về hoàn vé khi sự kiện đổi giờ (mục 4.3):
 
 ```text
-(Ghi tại đây)
+- Quy ước dự án: AGENT.md
+- Kế hoạch triển khai: PLAN.md
+- Bộ đặc tả module hoá:
+  - specs/00-overview-spec.md
+  - specs/01-pagination-filter-cancel.spec.md
+  - specs/02-add-tickets-history.spec.md
+  - specs/03-checkout-rescheduled-report.spec.md
+- Quyết định về hoàn vé khi sự kiện đổi giờ (Mục 4.3): xem `specs/03-checkout-rescheduled-report.spec.md`, Mục 2 ("Quy tắc tự quyết — Huỷ đơn PAID của sự kiện đổi giờ (rescheduled = true)").
 ```
 
 ---
@@ -24,11 +31,61 @@ Ghi đường dẫn các tệp quy ước dự án, đặc tả và kế hoạch
 Ghi đầu vào và kết quả chạy thật: ca thành công và ca lỗi (VD: trang cuối với `size=5`, `page=0`, loại vé sai, huỷ đơn còn dưới 3 ngày, huỷ đơn không tồn tại).
 
 ```shell
-(Lệnh hoặc thao tác đã chạy)
+curl.exe -s "http://localhost:8080/api/orders?page=5&size=5"
+curl.exe -s "http://localhost:8080/api/orders?page=6&size=5"
+curl.exe -s "http://localhost:8080/api/orders?page=0"
+curl.exe -s "http://localhost:8080/api/orders?page=abc"
+curl.exe -s "http://localhost:8080/api/orders?size=51"
+curl.exe -s "http://localhost:8080/api/orders?ticketType=GOLD"
+curl.exe -s "http://localhost:8080/api/orders?ticketType=VIP&status=PAID"
+curl.exe -s -X POST "http://localhost:8080/api/orders/1/cancel"
+curl.exe -s -X POST "http://localhost:8080/api/orders/1/cancel"
+curl.exe -s -X POST "http://localhost:8080/api/orders/5/cancel"
+curl.exe -s -X POST "http://localhost:8080/api/orders/6/cancel"
+curl.exe -s -X POST "http://localhost:8080/api/orders/999/cancel"
+mysql -u root -e "SELECT id, status, refund_amount FROM eventtix_db.ticket_orders WHERE id = 1;"
 ```
 
 ```text
-(Kết quả)
+--- page=5&size=5 (HTTP 200) ---
+orders=[#21, #22], "page":5,"size":5,"totalItems":22,"totalPages":5
+
+--- page=6&size=5 (HTTP 200) ---
+{"orders":[],"page":6,"size":5,"totalItems":22,"totalPages":5}
+
+--- page=0 (HTTP 400) ---
+{"error":"page must be between 1 and 2147483647"}
+
+--- page=abc (HTTP 400) ---
+{"error":"page must be a whole number"}
+
+--- size=51 (HTTP 400) ---
+{"error":"size must be between 1 and 50"}
+
+--- ticketType=GOLD (HTTP 400) ---
+{"error":"ticketType must be STANDARD or VIP"}
+
+--- ticketType=VIP&status=PAID (HTTP 200) ---
+orders=[#10, #14, #15, #17], "page":1,"size":10,"totalItems":4,"totalPages":1
+
+--- cancel #1 lần 1 (HTTP 200) ---
+{"order":{"id":1,...,"status":"CANCELLED",...,"refundAmount":0}}
+
+--- cancel #1 lần 2 (HTTP 409) ---
+{"error":"Order is already cancelled"}
+
+--- cancel #5 (< 3 ngày) (HTTP 409) ---
+{"error":"Orders can only be cancelled at least 3 days before the event"}
+
+--- cancel #6 (PAID chưa đổi giờ) (HTTP 409) ---
+{"error":"Paid orders cannot be cancelled unless the event is rescheduled"}
+
+--- cancel #999 (HTTP 404) ---
+{"error":"Order not found"}
+
+--- MySQL row #1 ---
+id	status	refund_amount
+1	CANCELLED	0
 ```
 
 ---
@@ -38,11 +95,57 @@ Ghi đầu vào và kết quả chạy thật: ca thành công và ca lỗi (VD:
 Ghi các ca: thêm 1–2 vé, thêm từ 3 vé, vượt sức chứa, vừa đủ sức chứa, thêm vé lần 3, số vé thêm sai, sự kiện diễn ra hôm nay, xem lịch sử.
 
 ```shell
-(Lệnh hoặc thao tác đã chạy)
+# Chạy trên dữ liệu sạch sau khi nạp lại database/init.sql
+curl.exe -s -X POST "http://localhost:8080/api/orders/7/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":4}'
+curl.exe -s "http://localhost:8080/api/orders/7/additions"
+curl.exe -s -X POST "http://localhost:8080/api/orders/8/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":2}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/8/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/9/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/13/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/11/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/3/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/12/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/999/add-tickets" -H "Content-Type: application/json" -d '{"addedTickets":1}'
+# Các ca addedTickets sai kiểu/giá trị: 0, 7, 2.5, "2", {}
+mysql -u root -e "SELECT * FROM eventtix_db.ticket_addition_history;"
 ```
 
 ```text
-(Kết quả)
+--- #7 add 4 (HTTP 200) ---
+{"order":{"id":7,...,"quantity":10,"ticketAmount":3000000,"status":"PENDING","addCount":1,"addedFee":1850000,...},"history":[{"id":1,"previousQuantity":6,"newQuantity":10,"addedTickets":4,"fee":1850000,"addedDate":"2026-12-19","orderId":7}],"fee":1850000}
+
+--- #7 additions (HTTP 200) ---
+{"history":[{"id":1,"previousQuantity":6,"newQuantity":10,"addedTickets":4,"fee":1850000,"addedDate":"2026-12-19","orderId":7}]}
+
+--- #8 add 2 (vượt sức chứa VIP 6, HTTP 409) ---
+{"error":"Not enough VIP seats left for this event"}
+
+--- #8 add 1 (vừa đủ sức chứa 6/6, HTTP 200) ---
+{"order":{"id":8,...,"quantity":4,"ticketAmount":3600000,"status":"PENDING","addCount":1,"addedFee":1200000,...},"history":[{"id":2,"previousQuantity":3,"newQuantity":4,"addedTickets":1,"fee":1200000,"addedDate":"2026-12-19","orderId":8}],"fee":1200000}
+
+--- #9 add 1 (đã thêm 2 lần, HTTP 409) ---
+{"error":"Tickets can be added at most 2 times"}
+
+--- #13 add 1 (sự kiện diễn ra hôm nay 2026-12-19, HTTP 409) ---
+{"error":"The event takes place today or is already over"}
+
+--- #11 add 1 (sự kiện đã qua 2026-12-17, HTTP 409) ---
+{"error":"The event takes place today or is already over"}
+
+--- #3 (PAID) & #12 (CANCELLED) (HTTP 409) ---
+{"error":"Only PENDING orders can add tickets"}
+
+--- #999 (HTTP 404) ---
+{"error":"Order not found"}
+
+--- addedTickets sai (0, 7, 2.5, "2", {}) (HTTP 400) ---
+{"error":"addedTickets must be a whole number from 1 to 6"}
+{"error":"addedTickets is required"} (khi body là {})
+
+--- MySQL SELECT * FROM ticket_addition_history ---
+id	added_date	added_tickets	fee	new_quantity	previous_quantity	order_id
+1	2026-12-19	4	1850000	10	6	7
+2	2026-12-19	1	1200000	4	3	8
 ```
 
 ---
@@ -52,11 +155,53 @@ Ghi các ca: thêm 1–2 vé, thêm từ 3 vé, vượt sức chứa, vừa đ�
 Ghi các ca: thanh toán không mã, dùng `TIX10`, giảm chạm mức tối đa, mã sai, `TIX10` cho đơn 1 vé, thanh toán đơn đã huỷ, huỷ đơn của sự kiện đổi giờ (theo quyết định của bạn), báo cáo một khoảng ngày, báo cáo sai tham số.
 
 ```shell
-(Lệnh hoặc thao tác đã chạy)
+# Chạy trên dữ liệu sạch sau khi nạp lại database/init.sql
+# Bước A — Báo cáo trên dữ liệu gốc
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-12-12&to=2026-12-15"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-12-09&to=2026-12-18"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-11-01&to=2026-11-30"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-02-30&to=2026-12-15"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-12-12"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-12-20&to=2026-12-10"
+# Bước B — Thanh toán & lỗi
+curl.exe -s -X POST "http://localhost:8080/api/orders/19/pay" -H "Content-Type: application/json" -d '{}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/20/pay" -H "Content-Type: application/json" -d '{"discountCode":"TIX10"}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/7/pay" -H "Content-Type: application/json" -d '{"discountCode":"TIX10"}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/13/pay" -H "Content-Type: application/json" -d '{"discountCode":"TIX10"}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/1/pay" -H "Content-Type: application/json" -d '{"discountCode":"tix10"}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/11/pay" -H "Content-Type: application/json" -d '{}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/6/pay" -H "Content-Type: application/json" -d '{}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/12/pay" -H "Content-Type: application/json" -d '{}'
+curl.exe -s -X POST "http://localhost:8080/api/orders/999/pay" -H "Content-Type: application/json" -d '{}'
+# Bước C — Huỷ đơn PAID của sự kiện đổi giờ (#3) và kiểm tra lại báo cáo
+curl.exe -s -X POST "http://localhost:8080/api/orders/3/cancel"
+curl.exe -s "http://localhost:8080/api/reports/sales?from=2026-12-12&to=2026-12-15"
+curl.exe -s -X POST "http://localhost:8080/api/orders/3/cancel"
 ```
 
 ```text
-(Kết quả)
+--- Bước A: Báo cáo gốc ---
+2026-12-12..2026-12-15 (HTTP 200): {"from":"2026-12-12","to":"2026-12-15","paidOrderCount":3,"discountedOrderCount":2,"discountRatePercent":67,"totalRevenue":2285000}
+2026-12-09..2026-12-18 (HTTP 200): {"from":"2026-12-09","to":"2026-12-18","paidOrderCount":8,"discountedOrderCount":4,"discountRatePercent":50,"totalRevenue":9385000}
+2026-11-01..2026-11-30 (HTTP 200): {"from":"2026-11-01","to":"2026-11-30","paidOrderCount":0,"discountedOrderCount":0,"discountRatePercent":0,"totalRevenue":0}
+from=2026-02-30 (HTTP 400): {"error":"from must be a valid YYYY-MM-DD date"}
+thiếu to (HTTP 400): {"error":"to date is required (YYYY-MM-DD)"}
+from > to (HTTP 400): {"error":"from date must not be after to date"}
+
+--- Bước B: Thanh toán & lỗi ---
+#19 không mã (HTTP 200): {"order":{"id":19,...,"status":"PAID","discountCode":null,"discount":0,"finalAmount":300000,"paidDate":"2026-12-19","refundAmount":0}}
+#20 + TIX10 (HTTP 200): {"order":{"id":20,...,"ticketAmount":400000,"status":"PAID","addCount":1,"addedFee":400000,"discountCode":"TIX10","discount":80000,"finalAmount":720000,"paidDate":"2026-12-19","refundAmount":0}}
+#7 + TIX10 chạm trần (HTTP 200): {"order":{"id":7,...,"ticketAmount":3000000,"status":"PAID","discountCode":"TIX10","discount":150000,"finalAmount":2850000,"paidDate":"2026-12-19","refundAmount":0}}
+#13 + TIX10 (qty=1, HTTP 400): {"error":"TIX10 requires at least 2 tickets"}
+#1 + tix10 sai hoa thường (HTTP 400): {"error":"Invalid discount code"}
+#11 sự kiện đã qua (HTTP 409): {"error":"Cannot pay for an event that is already over"}
+#6 (PAID) & #12 (CANCELLED) (HTTP 409): {"error":"Only PENDING orders can be paid"}
+#999 (HTTP 404): {"error":"Order not found"}
+
+--- Bước C: Huỷ #3 (PAID, sự kiện 2 đổi giờ) & báo cáo lại ---
+#3 cancel lần 1 (HTTP 200): {"order":{"id":3,...,"status":"CANCELLED","finalAmount":800000,"paidDate":"2026-12-15","refundAmount":800000}}
+Báo cáo 2026-12-12..2026-12-15 sau huỷ #3 (HTTP 200): {"from":"2026-12-12","to":"2026-12-15","paidOrderCount":2,"discountedOrderCount":2,"discountRatePercent":100,"totalRevenue":1485000}
+#3 cancel lần 2 (HTTP 409): {"error":"Order is already cancelled"}
 ```
 
 ---
@@ -76,5 +221,41 @@ Ghi các ca: thanh toán không mã, dùng `TIX10`, giảm chạm mức tối đ
 Dán kết quả `git log --oneline`, `git diff --stat <commit đầu> HEAD`, `git status` và `npm run build` (trong `frontend/`). Ghi 1–2 câu nhận xét: có tệp nào bị sửa ngoài phạm vi không.
 
 ```text
-(Dán kết quả tại đây)
+> git log --oneline
+a9a7716 feat: add checkout with TIX10, rescheduled refund rule and sales report
+8ee3f59 feat: add tickets with tiered fee and MySQL addition history
+052fe41 feat: fix pagination, add ticketType filter and order cancellation
+4407076 docs: add AGENT.md, modular specs, and PLAN.md
+3741372 chore: initial starter-kit
+
+> git diff --stat 3741372 HEAD
+ AGENT.md                                           |  45 ++++
+ PLAN.md                                            | 153 ++++++++++++
+ .../com/eventtix/controller/ReportController.java  |  25 ++
+ .../eventtix/controller/TicketOrderController.java |  32 ++-
+ .../eventtix/exception/GlobalExceptionHandler.java |  14 ++
+ .../com/eventtix/model/TicketAdditionHistory.java  |  59 +++++
+ .../com/eventtix/repository/EventRepository.java   |   9 +
+ .../TicketAdditionHistoryRepository.java           |  12 +
+ .../eventtix/repository/TicketOrderRepository.java |   3 +
+ .../com/eventtix/service/TicketOrderService.java   | 269 +++++++++++++++++++-
+ eventtix-orders/frontend/src/App.jsx               | 272 ++++++++++++++++++++-
+ eventtix-orders/frontend/src/api/ordersApi.js      |  43 +++-
+ eventtix-orders/frontend/src/styles.css            |  44 ++++
+ specs/00-overview-spec.md                          |  56 +++++
+ specs/01-pagination-filter-cancel.spec.md          |  74 ++++++
+ specs/02-add-tickets-history.spec.md               |  81 ++++++
+ specs/03-checkout-rescheduled-report.spec.md       | 102 ++++++++
+ submission.md                                      |   6 +-
+ 18 files changed, 1279 insertions(+), 20 deletions(-)
+
+> npm.cmd run build (trong eventtix-orders/frontend/)
+vite v5.4.21 building for production...
+✓ 32 modules transformed.
+dist/index.html                   0.42 kB │ gzip:  0.29 kB
+dist/assets/index-D8UlmtEs.css    2.00 kB │ gzip:  0.82 kB
+dist/assets/index-BOvyULC9.js   153.84 kB │ gzip: 49.02 kB
+✓ built in 872ms
+
+Nhận xét phạm vi: Không có tệp nào bị sửa ngoài phạm vi; `sample-agent.diff`, `eventtix-orders/database/init.sql` và `.env` được giữ nguyên vẹn, đồng thời `.gitignore` chặn đầy đủ `.env`, `backend/build/`, `backend/.gradle/` và `frontend/node_modules/`.
 ```
