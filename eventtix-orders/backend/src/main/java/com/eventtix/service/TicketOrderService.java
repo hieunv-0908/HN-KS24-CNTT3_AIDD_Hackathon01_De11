@@ -9,16 +9,21 @@ import com.eventtix.model.TicketType;
 import com.eventtix.repository.EventRepository;
 import com.eventtix.repository.TicketOrderRepository;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TicketOrderService {
   public static final int MAX_TICKETS_PER_ORDER = 6;
+  public static final int DEFAULT_PAGE_SIZE = 10;
+  public static final int MAX_PAGE_SIZE = 50;
+  public static final int MIN_DAYS_BEFORE_CANCEL = 3;
   private static final List<OrderStatus> HOLDING_STATUSES = List.of(OrderStatus.PENDING, OrderStatus.PAID);
 
   private final TicketOrderRepository orderRepository;
@@ -38,6 +43,45 @@ public class TicketOrderService {
     return LocalDate.parse(configuredToday);
   }
 
+  private int parseStrictIntParam(String rawValue, String fieldName, int defaultValue, int minValue, int maxValue) {
+    if (rawValue == null) {
+      return defaultValue;
+    }
+    if (!rawValue.matches("^\\d+$")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, fieldName + " must be a whole number");
+    }
+    int value;
+    try {
+      value = Integer.parseInt(rawValue);
+    } catch (NumberFormatException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, fieldName + " is out of range");
+    }
+    if (value < minValue || value > maxValue) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, fieldName + " must be between " + minValue + " and " + maxValue);
+    }
+    return value;
+  }
+
+  private Long parseOrderId(String rawId) {
+    if (rawId == null || !rawId.matches("^\\d+$")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Order id must be a positive integer");
+    }
+    try {
+      long id = Long.parseLong(rawId);
+      if (id <= 0) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Order id must be a positive integer");
+      }
+      return id;
+    } catch (NumberFormatException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Order id must be a positive integer");
+    }
+  }
+
+  private TicketOrder findOrder(Long orderId) {
+    return orderRepository.findById(orderId)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found"));
+  }
+
   private TicketType parseTicketType(String rawTicketType) {
     try {
       return TicketType.valueOf(rawTicketType);
@@ -50,7 +94,7 @@ public class TicketOrderService {
     return eventRepository.findAllByOrderByIdAsc();
   }
 
-  public Map<String, Object> listOrders(String statusFilter, int page, int size) {
+  public Map<String, Object> listOrders(String statusFilter, String ticketTypeFilter, String rawPage, String rawSize) {
     OrderStatus status = null;
     if (statusFilter != null && !statusFilter.isEmpty()) {
       try {
@@ -59,23 +103,33 @@ public class TicketOrderService {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status filter");
       }
     }
+    TicketType ticketType = null;
+    if (ticketTypeFilter != null && !ticketTypeFilter.isEmpty()) {
+      ticketType = parseTicketType(ticketTypeFilter);
+    }
+    int page = parseStrictIntParam(rawPage, "page", 1, 1, Integer.MAX_VALUE);
+    int size = parseStrictIntParam(rawSize, "size", DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
 
     List<TicketOrder> orders = orderRepository.findAllByOrderByIdAsc();
     if (status != null) {
       final OrderStatus targetStatus = status;
       orders = orders.stream().filter(o -> o.getStatus() == targetStatus).toList();
     }
+    if (ticketType != null) {
+      final TicketType targetType = ticketType;
+      orders = orders.stream().filter(o -> o.getTicketType() == targetType).toList();
+    }
 
     int totalItems = orders.size();
-    int totalPages = totalItems / size;
-    int currentPage = Math.min(page, Math.max(totalPages, 1));
-    int fromIndex = (currentPage - 1) * size;
-    int toIndex = Math.min(fromIndex + size, totalItems);
-    List<TicketOrder> pageItems = orders.subList(fromIndex, toIndex);
+    int totalPages = totalItems == 0 ? 0 : (totalItems + size - 1) / size;
+    long fromIndex = (long) (page - 1) * size;
+    List<TicketOrder> pageItems = fromIndex >= totalItems
+        ? List.of()
+        : orders.subList((int) fromIndex, (int) Math.min(fromIndex + size, totalItems));
 
     Map<String, Object> result = new LinkedHashMap<>();
     result.put("orders", pageItems);
-    result.put("page", currentPage);
+    result.put("page", page);
     result.put("size", size);
     result.put("totalItems", totalItems);
     result.put("totalPages", totalPages);
@@ -117,6 +171,27 @@ public class TicketOrderService {
     order.setQuantity(quantity);
     order.setTicketAmount(quantity * event.priceFor(ticketType));
     order.setStatus(OrderStatus.PENDING);
+    return orderRepository.save(order);
+  }
+
+  @Transactional
+  public TicketOrder cancelOrder(String rawOrderId) {
+    Long orderId = parseOrderId(rawOrderId);
+    TicketOrder order = findOrder(orderId);
+    if (order.getStatus() == OrderStatus.CANCELLED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Order is already cancelled");
+    }
+    if (order.getStatus() == OrderStatus.PAID && !order.getEvent().isRescheduled()) {
+      throw new ApiException(HttpStatus.CONFLICT, "Paid orders cannot be cancelled unless the event is rescheduled");
+    }
+    long daysBeforeEvent = ChronoUnit.DAYS.between(getToday(), order.getEvent().getEventDate());
+    if (daysBeforeEvent < MIN_DAYS_BEFORE_CANCEL) {
+      throw new ApiException(HttpStatus.CONFLICT, "Orders can only be cancelled at least 3 days before the event");
+    }
+    if (order.getStatus() == OrderStatus.PAID && order.getEvent().isRescheduled()) {
+      order.setRefundAmount(order.getFinalAmount());
+    }
+    order.setStatus(OrderStatus.CANCELLED);
     return orderRepository.save(order);
   }
 }
