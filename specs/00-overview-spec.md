@@ -1,7 +1,7 @@
 # SPEC 00 — Tổng quan hệ thống, Quy ước nền & Phạm vi
 
 ## 1. Mục tiêu
-Hoàn thiện ứng dụng nội bộ `starter-kit/eventtix-orders` gồm Backend (Java 17 + Spring Boot 3.3.5 + Spring Data JPA + MySQL 8, cổng `8080`) và Frontend (React + Vite, cổng `5173`) đáp ứng đầy đủ các mục 4.1, 4.2, 4.3 của Đề số 11, giữ nguyên các chức năng đang hoạt động đúng.
+Hoàn thiện ứng dụng nội bộ `eventtix-orders` gồm Backend (Java 17 + Spring Boot 3.3.5 + Spring Data JPA + MySQL 8, cổng `8080`) và Frontend (React + Vite, cổng `5173`) đáp ứng đầy đủ các mục 4.1, 4.2, 4.3 của Đề số 11, giữ nguyên các chức năng đang hoạt động đúng.
 
 ## 2. Chức năng có sẵn (bắt buộc giữ nguyên)
 - `GET /api/health` — trả JSON `{"ok": true, "today": "2026-12-19"}` (theo `eventtix.today`).
@@ -52,5 +52,5 @@ Hoàn thiện ứng dụng nội bộ `starter-kit/eventtix-orders` gồm Backen
 - Không thêm chức năng sửa/xoá sự kiện, không sửa thông tin khách hàng của đơn.
 - Không xoá vật lý (`DELETE`) đơn vé khỏi MySQL.
 - Không sửa logic tạo đơn `POST /api/orders` hiện có trừ khi phát hiện lỗi liên quan trực tiếp đến sức chứa (phải báo người dùng trước khi đụng vào).
-- Không sửa tệp `starter-kit/sample-agent.diff` và `starter-kit/eventtix-orders/database/init.sql`.
+- Không sửa tệp `sample-agent.diff` và `eventtix-orders/database/init.sql`.
 - Không tự tạo/giả lập dòng lịch sử thêm vé cũ cho đơn mẫu `#9`, `#20` trong `init.sql` (vì không có ngày thêm gốc).

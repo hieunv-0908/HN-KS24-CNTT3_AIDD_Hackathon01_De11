@@ -48,7 +48,7 @@ mysql -u root -e "SELECT id, status, refund_amount FROM eventtix_db.ticket_order
 
 ```text
 --- page=5&size=5 (HTTP 200) ---
-orders=[#21, #22], "page":5,"size":5,"totalItems":22,"totalPages":5
+{"orders":[{"id":21,"event":{"id":5,"name":"Countdown Party 2027","eventDate":"2026-12-31","startTime":"21:00","standardPrice":500000,"vipPrice":1200000,"standardCapacity":25,"vipCapacity":6,"rescheduled":false},"customerName":"Quach Thi Mo","ticketType":"STANDARD","quantity":3,"ticketAmount":1500000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":1500000,"paidDate":"2026-12-17","refundAmount":0},{"id":22,"event":{"id":1,"name":"Hanoi Indie Night","eventDate":"2026-12-22","startTime":"19:30","standardPrice":300000,"vipPrice":700000,"standardCapacity":20,"vipCapacity":6,"rescheduled":false},"customerName":"Ung Van Kiet","ticketType":"STANDARD","quantity":2,"ticketAmount":600000,"status":"CANCELLED","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":0,"paidDate":null,"refundAmount":0}],"page":5,"size":5,"totalItems":22,"totalPages":5}
 
 --- page=6&size=5 (HTTP 200) ---
 {"orders":[],"page":6,"size":5,"totalItems":22,"totalPages":5}
@@ -66,10 +66,10 @@ orders=[#21, #22], "page":5,"size":5,"totalItems":22,"totalPages":5
 {"error":"ticketType must be STANDARD or VIP"}
 
 --- ticketType=VIP&status=PAID (HTTP 200) ---
-orders=[#10, #14, #15, #17], "page":1,"size":10,"totalItems":4,"totalPages":1
+{"orders":[{"id":10,"event":{"id":4,"name":"Comedy Open Mic","eventDate":"2026-12-21","startTime":"19:00","standardPrice":200000,"vipPrice":450000,"standardCapacity":12,"vipCapacity":4,"rescheduled":false},"customerName":"Ngo Bao Chau","ticketType":"VIP","quantity":2,"ticketAmount":900000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":"TIX10","discount":90000,"finalAmount":810000,"paidDate":"2026-12-14","refundAmount":0},{"id":14,"event":{"id":5,"name":"Countdown Party 2027","eventDate":"2026-12-31","startTime":"21:00","standardPrice":500000,"vipPrice":1200000,"standardCapacity":25,"vipCapacity":6,"rescheduled":false},"customerName":"Cao Minh Tri","ticketType":"VIP","quantity":2,"ticketAmount":2400000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":"TIX10","discount":150000,"finalAmount":2250000,"paidDate":"2026-12-16","refundAmount":0},{"id":15,"event":{"id":3,"name":"Startup Pitch Day","eventDate":"2026-12-19","startTime":"08:30","standardPrice":150000,"vipPrice":350000,"standardCapacity":30,"vipCapacity":8,"rescheduled":false},"customerName":"Phan Ngoc Han","ticketType":"VIP","quantity":4,"ticketAmount":1400000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":1400000,"paidDate":"2026-12-18","refundAmount":0},{"id":17,"event":{"id":6,"name":"UX Design Workshop","eventDate":"2026-12-17","startTime":"09:00","standardPrice":250000,"vipPrice":600000,"standardCapacity":20,"vipCapacity":5,"rescheduled":false},"customerName":"Kieu Anh Tuan","ticketType":"VIP","quantity":1,"ticketAmount":600000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":600000,"paidDate":"2026-12-09","refundAmount":0}],"page":1,"size":10,"totalItems":4,"totalPages":1}
 
 --- cancel #1 lần 1 (HTTP 200) ---
-{"order":{"id":1,...,"status":"CANCELLED",...,"refundAmount":0}}
+{"order":{"id":1,"event":{"id":1,"name":"Hanoi Indie Night","eventDate":"2026-12-22","startTime":"19:30","standardPrice":300000,"vipPrice":700000,"standardCapacity":20,"vipCapacity":6,"rescheduled":false},"customerName":"Nguyen Minh Anh","ticketType":"STANDARD","quantity":4,"ticketAmount":1200000,"status":"CANCELLED","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":0,"paidDate":null,"refundAmount":0}}
 
 --- cancel #1 lần 2 (HTTP 409) ---
 {"error":"Order is already cancelled"}
@@ -112,7 +112,7 @@ mysql -u root -e "SELECT * FROM eventtix_db.ticket_addition_history;"
 
 ```text
 --- #7 add 4 (HTTP 200) ---
-{"order":{"id":7,...,"quantity":10,"ticketAmount":3000000,"status":"PENDING","addCount":1,"addedFee":1850000,...},"history":[{"id":1,"previousQuantity":6,"newQuantity":10,"addedTickets":4,"fee":1850000,"addedDate":"2026-12-19","orderId":7}],"fee":1850000}
+{"order":{"id":7,"event":{"id":5,"name":"Countdown Party 2027","eventDate":"2026-12-31","startTime":"21:00","standardPrice":500000,"vipPrice":1200000,"standardCapacity":25,"vipCapacity":6,"rescheduled":false},"customerName":"Hoang Duc Anh","ticketType":"STANDARD","quantity":10,"ticketAmount":3000000,"status":"PENDING","addCount":1,"addedFee":1850000,"discountCode":null,"discount":0,"finalAmount":0,"paidDate":null,"refundAmount":0},"history":[{"id":1,"previousQuantity":6,"newQuantity":10,"addedTickets":4,"fee":1850000,"addedDate":"2026-12-19","orderId":7}],"fee":1850000}
 
 --- #7 additions (HTTP 200) ---
 {"history":[{"id":1,"previousQuantity":6,"newQuantity":10,"addedTickets":4,"fee":1850000,"addedDate":"2026-12-19","orderId":7}]}
@@ -121,7 +121,7 @@ mysql -u root -e "SELECT * FROM eventtix_db.ticket_addition_history;"
 {"error":"Not enough VIP seats left for this event"}
 
 --- #8 add 1 (vừa đủ sức chứa 6/6, HTTP 200) ---
-{"order":{"id":8,...,"quantity":4,"ticketAmount":3600000,"status":"PENDING","addCount":1,"addedFee":1200000,...},"history":[{"id":2,"previousQuantity":3,"newQuantity":4,"addedTickets":1,"fee":1200000,"addedDate":"2026-12-19","orderId":8}],"fee":1200000}
+{"order":{"id":8,"event":{"id":5,"name":"Countdown Party 2027","eventDate":"2026-12-31","startTime":"21:00","standardPrice":500000,"vipPrice":1200000,"standardCapacity":25,"vipCapacity":6,"rescheduled":false},"customerName":"Bui Thanh Mai","ticketType":"VIP","quantity":4,"ticketAmount":3600000,"status":"PENDING","addCount":1,"addedFee":1200000,"discountCode":null,"discount":0,"finalAmount":0,"paidDate":null,"refundAmount":0},"history":[{"id":2,"previousQuantity":3,"newQuantity":4,"addedTickets":1,"fee":1200000,"addedDate":"2026-12-19","orderId":8}],"fee":1200000}
 
 --- #9 add 1 (đã thêm 2 lần, HTTP 409) ---
 {"error":"Tickets can be added at most 2 times"}
@@ -189,9 +189,9 @@ thiếu to (HTTP 400): {"error":"to date is required (YYYY-MM-DD)"}
 from > to (HTTP 400): {"error":"from date must not be after to date"}
 
 --- Bước B: Thanh toán & lỗi ---
-#19 không mã (HTTP 200): {"order":{"id":19,...,"status":"PAID","discountCode":null,"discount":0,"finalAmount":300000,"paidDate":"2026-12-19","refundAmount":0}}
-#20 + TIX10 (HTTP 200): {"order":{"id":20,...,"ticketAmount":400000,"status":"PAID","addCount":1,"addedFee":400000,"discountCode":"TIX10","discount":80000,"finalAmount":720000,"paidDate":"2026-12-19","refundAmount":0}}
-#7 + TIX10 chạm trần (HTTP 200): {"order":{"id":7,...,"ticketAmount":3000000,"status":"PAID","discountCode":"TIX10","discount":150000,"finalAmount":2850000,"paidDate":"2026-12-19","refundAmount":0}}
+#19 không mã (HTTP 200): {"order":{"id":19,"event":{"id":3,"name":"Startup Pitch Day","eventDate":"2026-12-19","startTime":"08:30","standardPrice":150000,"vipPrice":350000,"standardCapacity":30,"vipCapacity":8,"rescheduled":false},"customerName":"Lam Quoc Viet","ticketType":"STANDARD","quantity":2,"ticketAmount":300000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":300000,"paidDate":"2026-12-19","refundAmount":0}}
+#20 + TIX10 (HTTP 200): {"order":{"id":20,"event":{"id":4,"name":"Comedy Open Mic","eventDate":"2026-12-21","startTime":"19:00","standardPrice":200000,"vipPrice":450000,"standardCapacity":12,"vipCapacity":4,"rescheduled":false},"customerName":"To Gia Bao","ticketType":"STANDARD","quantity":4,"ticketAmount":400000,"status":"PAID","addCount":1,"addedFee":400000,"discountCode":"TIX10","discount":80000,"finalAmount":720000,"paidDate":"2026-12-19","refundAmount":0}}
+#7 + TIX10 chạm trần (HTTP 200): {"order":{"id":7,"event":{"id":5,"name":"Countdown Party 2027","eventDate":"2026-12-31","startTime":"21:00","standardPrice":500000,"vipPrice":1200000,"standardCapacity":25,"vipCapacity":6,"rescheduled":false},"customerName":"Hoang Duc Anh","ticketType":"STANDARD","quantity":6,"ticketAmount":3000000,"status":"PAID","addCount":0,"addedFee":0,"discountCode":"TIX10","discount":150000,"finalAmount":2850000,"paidDate":"2026-12-19","refundAmount":0}}
 #13 + TIX10 (qty=1, HTTP 400): {"error":"TIX10 requires at least 2 tickets"}
 #1 + tix10 sai hoa thường (HTTP 400): {"error":"Invalid discount code"}
 #11 sự kiện đã qua (HTTP 409): {"error":"Cannot pay for an event that is already over"}
@@ -199,7 +199,7 @@ from > to (HTTP 400): {"error":"from date must not be after to date"}
 #999 (HTTP 404): {"error":"Order not found"}
 
 --- Bước C: Huỷ #3 (PAID, sự kiện 2 đổi giờ) & báo cáo lại ---
-#3 cancel lần 1 (HTTP 200): {"order":{"id":3,...,"status":"CANCELLED","finalAmount":800000,"paidDate":"2026-12-15","refundAmount":800000}}
+#3 cancel lần 1 (HTTP 200): {"order":{"id":3,"event":{"id":2,"name":"Jazz by the Lake","eventDate":"2026-12-26","startTime":"20:00","standardPrice":400000,"vipPrice":900000,"standardCapacity":15,"vipCapacity":5,"rescheduled":true},"customerName":"Le Thu Ha","ticketType":"STANDARD","quantity":2,"ticketAmount":800000,"status":"CANCELLED","addCount":0,"addedFee":0,"discountCode":null,"discount":0,"finalAmount":800000,"paidDate":"2026-12-15","refundAmount":800000}}
 Báo cáo 2026-12-12..2026-12-15 sau huỷ #3 (HTTP 200): {"from":"2026-12-12","to":"2026-12-15","paidOrderCount":2,"discountedOrderCount":2,"discountRatePercent":100,"totalRevenue":1485000}
 #3 cancel lần 2 (HTTP 409): {"error":"Order is already cancelled"}
 ```
